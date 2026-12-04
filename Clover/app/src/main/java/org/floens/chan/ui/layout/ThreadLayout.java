@@ -54,6 +54,7 @@ import org.floens.chan.core.model.PostImage;
 import org.floens.chan.core.model.PostLinkable;
 import org.floens.chan.core.model.orm.Loadable;
 import org.floens.chan.core.site.archive.Archive;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 import org.floens.chan.core.model.orm.ThreadHide;
 import org.floens.chan.core.presenter.ThreadPresenter;
 import org.floens.chan.core.settings.ChanSettings;
@@ -82,7 +83,8 @@ public class ThreadLayout extends CoordinatorLayout implements
         ThreadPresenter.ThreadPresenterCallback,
         PostPopupHelper.PostPopupHelperCallback,
         View.OnClickListener,
-        ThreadListLayout.ThreadListLayoutCallback {
+        ThreadListLayout.ThreadListLayoutCallback,
+        ArchiveMedia.Listener {
     private enum Visible {
         EMPTY,
         LOADING,
@@ -114,6 +116,7 @@ public class ThreadLayout extends CoordinatorLayout implements
     private boolean replyButtonEnabled;
     private boolean showingReplyButton = false;
     private Snackbar newPostsNotification;
+    private Snackbar archiveMediaCheckNotification;
 
     public ThreadLayout(Context context) {
         this(context, null);
@@ -173,6 +176,69 @@ public class ThreadLayout extends CoordinatorLayout implements
 
     public void destroy() {
         presenter.unbindLoadable();
+    }
+
+    @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ArchiveMedia.addListener(this);
+        ChanThread thread = presenter.getChanThread();
+        if (thread != null && thread.archive != null
+                && ArchiveMedia.pendingCheck(thread.archive) != null) {
+            showArchiveMediaCheck(thread.archive);
+        }
+    }
+
+    @Override
+    public void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        ArchiveMedia.removeListener(this);
+        hideArchiveMediaCheck();
+    }
+
+    @Override
+    public void onArchiveMediaCheck(Archive archive, String host, String url) {
+        ChanThread thread = presenter.getChanThread();
+        if (thread != null && thread.archive == archive) {
+            showArchiveMediaCheck(archive);
+        }
+    }
+
+    @Override
+    public void onArchiveMediaCheckPassed(String host) {
+        ChanThread thread = presenter.getChanThread();
+        if (thread == null || thread.archive == null
+                || ArchiveMedia.pendingCheck(thread.archive) == null) {
+            hideArchiveMediaCheck();
+        }
+    }
+
+    /**
+     * Asks the user to pass the check of the archive's image host, which refused the thread's
+     * images.
+     */
+    private void showArchiveMediaCheck(Archive archive) {
+        if (archiveMediaCheckNotification != null && archiveMediaCheckNotification.isShownOrQueued()) {
+            return;
+        }
+        archiveMediaCheckNotification = Snackbar.make(this,
+                getContext().getString(R.string.archive_media_check, archive.name),
+                Snackbar.LENGTH_INDEFINITE);
+        archiveMediaCheckNotification.setAction(R.string.archive_media_check_pass, v -> {
+            archiveMediaCheckNotification = null;
+            ArchiveMedia.Check check = ArchiveMedia.pendingCheck(archive);
+            if (check != null) {
+                callback.openArchiveMediaCheck(check);
+            }
+        }).show();
+        fixSnackbarText(getContext(), archiveMediaCheckNotification);
+    }
+
+    private void hideArchiveMediaCheck() {
+        if (archiveMediaCheckNotification != null) {
+            archiveMediaCheckNotification.dismiss();
+            archiveMediaCheckNotification = null;
+        }
     }
 
     @Override
@@ -254,6 +320,13 @@ public class ThreadLayout extends CoordinatorLayout implements
         threadListLayout.showPosts(thread, filter, visible != Visible.THREAD);
         switchVisible(Visible.THREAD);
         callback.onShowPosts();
+
+        // The archive's image host may have asked for its check before this thread was shown
+        if (thread.archive != null && ArchiveMedia.pendingCheck(thread.archive) != null) {
+            showArchiveMediaCheck(thread.archive);
+        } else {
+            hideArchiveMediaCheck();
+        }
     }
 
     @Override
@@ -642,6 +715,8 @@ public class ThreadLayout extends CoordinatorLayout implements
         void openReportController(Post post);
 
         void openArchiveCheck(Archive archive, Loadable loadable);
+
+        void openArchiveMediaCheck(ArchiveMedia.Check check);
 
         void hideSwipeRefreshLayout();
 

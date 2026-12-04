@@ -44,13 +44,16 @@ import com.android.volley.VolleyError;
 import com.android.volley.toolbox.ImageLoader;
 
 import org.floens.chan.R;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 
 import static org.floens.chan.Chan.injector;
 import static org.floens.chan.utils.AndroidUtils.getString;
 import static org.floens.chan.utils.AndroidUtils.sp;
 
-public class ThumbnailView extends View implements ImageLoader.ImageListener {
+public class ThumbnailView extends View implements ImageLoader.ImageListener, ArchiveMedia.Listener {
     private ImageLoader.ImageContainer container;
+    private int requestWidth;
+    private int requestHeight;
     private int fadeTime = 200;
     private ValueAnimator fadeAnimation;
     private boolean hidden = false;
@@ -101,8 +104,15 @@ public class ThumbnailView extends View implements ImageLoader.ImageListener {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ArchiveMedia.addListener(this);
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        ArchiveMedia.removeListener(this);
         endAnimations();
     }
 
@@ -118,9 +128,30 @@ public class ThumbnailView extends View implements ImageLoader.ImageListener {
             setImageBitmap(null);
         }
 
+        requestWidth = width;
+        requestHeight = height;
         if (!TextUtils.isEmpty(url)) {
             container = injector().instance(ImageLoader.class).get(url, this, width, height);
         }
+    }
+
+    /**
+     * Loads a thumbnail again that an archive's host refused before its check was passed.
+     */
+    @Override
+    public void onArchiveMediaCheckPassed(String host) {
+        if (!error || container == null) {
+            return;
+        }
+        String url = container.getRequestUrl();
+        if (!host.equals(ArchiveMedia.archiveHost(url))) {
+            return;
+        }
+        container.cancelRequest();
+        container = null;
+        error = false;
+        setImageBitmap(null);
+        container = injector().instance(ImageLoader.class).get(url, this, requestWidth, requestHeight);
     }
 
     public void setCircular(boolean circular) {

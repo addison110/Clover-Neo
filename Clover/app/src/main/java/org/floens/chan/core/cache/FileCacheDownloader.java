@@ -25,6 +25,7 @@ import androidx.annotation.MainThread;
 import androidx.annotation.WorkerThread;
 
 import org.floens.chan.core.settings.ChanSettings;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 import org.floens.chan.utils.IOUtils;
 import org.floens.chan.utils.Logger;
 
@@ -33,6 +34,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -226,10 +228,14 @@ public class FileCacheDownloader implements Runnable {
 
     @WorkerThread
     private ResponseBody getBody() throws IOException {
-        Request request = new Request.Builder()
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(url)
-                .header("User-Agent", userAgent)
-                .build();
+                .header("User-Agent", userAgent);
+        // Files of threads loaded from archives, whose hosts may want Cloudflare's cookie
+        for (Map.Entry<String, String> header : ArchiveMedia.headers(url).entrySet()) {
+            requestBuilder.header(header.getKey(), header.getValue());
+        }
+        Request request = requestBuilder.build();
 
         call = httpClient.newBuilder()
                 .proxy(ChanSettings.getProxy())
@@ -238,6 +244,8 @@ public class FileCacheDownloader implements Runnable {
 
         Response response = call.execute();
         if (!response.isSuccessful()) {
+            ArchiveMedia.onResponse(url, response.code(), response.header("cf-mitigated"));
+            response.close();
             throw new HttpCodeIOException(response.code());
         }
 

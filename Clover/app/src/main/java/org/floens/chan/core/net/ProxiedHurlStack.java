@@ -18,11 +18,13 @@
 package org.floens.chan.core.net;
 
 import com.android.volley.AuthFailureError;
+import com.android.volley.Header;
 import com.android.volley.Request;
 import com.android.volley.toolbox.HttpResponse;
 import com.android.volley.toolbox.HurlStack;
 
 import org.floens.chan.core.offline.OfflineStore;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 import org.floens.chan.core.settings.ChanSettings;
 
 import java.io.File;
@@ -32,6 +34,7 @@ import java.net.HttpURLConnection;
 import java.net.Proxy;
 import java.net.URL;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 public class ProxiedHurlStack extends HurlStack {
@@ -56,7 +59,25 @@ public class ProxiedHurlStack extends HurlStack {
             }
         }
 
-        return super.executeRequest(request, additionalHeaders);
+        // Thumbnails of threads loaded from archives, whose hosts may want Cloudflare's cookie
+        Map<String, String> archiveHeaders = ArchiveMedia.headers(request.getUrl());
+        if (archiveHeaders.isEmpty()) {
+            return super.executeRequest(request, additionalHeaders);
+        }
+
+        Map<String, String> headers = new HashMap<>(additionalHeaders);
+        headers.putAll(archiveHeaders);
+        HttpResponse response = super.executeRequest(request, headers);
+        String cfMitigated = null;
+        if (response.getHeaders() != null) {
+            for (Header header : response.getHeaders()) {
+                if ("cf-mitigated".equalsIgnoreCase(header.getName())) {
+                    cfMitigated = header.getValue();
+                }
+            }
+        }
+        ArchiveMedia.onResponse(request.getUrl(), response.getStatusCode(), cfMitigated);
+        return response;
     }
 
     @Override

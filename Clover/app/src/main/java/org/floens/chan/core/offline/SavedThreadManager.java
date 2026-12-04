@@ -38,6 +38,7 @@ import org.floens.chan.core.model.orm.Loadable;
 import org.floens.chan.core.model.orm.Pin;
 import org.floens.chan.core.model.orm.SavedThread;
 import org.floens.chan.core.settings.ChanSettings;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 import org.floens.chan.core.site.loader.ChanLoaderRequestParams;
 import org.floens.chan.core.site.loader.ChanLoaderResponse;
 import org.floens.chan.core.site.parser.ChanReaderRequest;
@@ -490,13 +491,20 @@ public class SavedThreadManager {
         File file = offlineStore.getMediaFile(key);
         File temp = offlineStore.getTempFile(file);
 
-        Request request = new Request.Builder()
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(url)
-                .header("User-Agent", userAgent)
-                .build();
+                .header("User-Agent", userAgent);
+        // Files of threads loaded from archives, whose hosts may want Cloudflare's cookie
+        for (Map.Entry<String, String> header : ArchiveMedia.headers(url).entrySet()) {
+            requestBuilder.header(header.getKey(), header.getValue());
+        }
+        Request request = requestBuilder.build();
 
         try (Response response = client.newCall(request).execute()) {
             ResponseBody body = response.body();
+            if (!response.isSuccessful()) {
+                ArchiveMedia.onResponse(url, response.code(), response.header("cf-mitigated"));
+            }
             if (!response.isSuccessful() || body == null) {
                 Logger.w(TAG, "Could not download " + url + ": " + response.code());
                 return false;

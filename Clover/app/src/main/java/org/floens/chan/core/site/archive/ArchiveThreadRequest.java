@@ -26,6 +26,7 @@ import com.android.volley.AuthFailureError;
 import com.android.volley.Response;
 
 import org.floens.chan.core.model.Post;
+import org.floens.chan.core.model.PostImage;
 import org.floens.chan.core.model.orm.Loadable;
 import org.floens.chan.core.net.JsonReaderRequest;
 import org.floens.chan.core.site.loader.ChanLoaderRequestParams;
@@ -80,6 +81,13 @@ public class ArchiveThreadRequest extends JsonReaderRequest<ChanLoaderResponse> 
     public ChanLoaderResponse readJson(JsonReader reader) throws Exception {
         ChanLoaderResponse response = readerRequest.readJson(reader);
         response.archive = archive;
+        // Requests for these posts' files need the archive's cookies too
+        for (Post post : response.posts) {
+            for (PostImage image : post.images) {
+                ArchiveMedia.register(archive, image.imageUrl);
+                ArchiveMedia.register(archive, image.thumbnailUrl);
+            }
+        }
         return response;
     }
 }

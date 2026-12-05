@@ -66,7 +66,7 @@ public class Archive {
     // Empty when the archive keeps every board
     private final Set<String> boards;
 
-    private Archive(String name, String domain, String... boards) {
+    Archive(String name, String domain, String... boards) {
         this.name = name;
         this.domain = domain;
         this.boards = new HashSet<>(Arrays.asList(boards));

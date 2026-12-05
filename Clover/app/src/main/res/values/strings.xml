@@ -159,6 +159,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
     <string name="thread_load_failed_retry">Retry</string>
     <string name="thread_open_in_archive">Open in archive</string>
     <string name="thread_showing_archive">The thread is gone from the site, showing the copy from %1$s</string>
+    <string name="archive_media_check">%1$s wants a check before it shows this thread\'s images</string>
+    <string name="archive_media_check_pass">Pass check</string>
+    <string name="archive_media_check_image">%1$s wants a check before it shows this image. Close the image and tap Pass check below the thread.</string>
     <string name="thread_archived">Archived</string>
     <string name="thread_closed">Closed</string>
     <plurals name="thread_new_posts">

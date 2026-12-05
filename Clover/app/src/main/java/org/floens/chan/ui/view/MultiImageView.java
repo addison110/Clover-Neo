@@ -64,6 +64,8 @@ import org.floens.chan.core.cache.FileCacheListener;
 import org.floens.chan.core.cache.FileCacheProvider;
 import org.floens.chan.core.model.PostImage;
 import org.floens.chan.core.settings.ChanSettings;
+import org.floens.chan.core.site.archive.Archive;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 import org.floens.chan.ui.activity.StartActivity;
 import org.floens.chan.utils.AndroidUtils;
 import org.floens.chan.utils.Logger;
@@ -308,7 +310,9 @@ public class MultiImageView extends FrameLayout implements View.OnClickListener,
 
             @Override
             public void onFail(boolean notFound) {
-                if (notFound) {
+                if (ArchiveMedia.isChecked(imageUrl)) {
+                    onArchiveCheckError(imageUrl);
+                } else if (notFound) {
                     onNotFoundError();
                 } else {
                     onError(new Exception());
@@ -357,7 +361,9 @@ public class MultiImageView extends FrameLayout implements View.OnClickListener,
 
             @Override
             public void onFail(boolean notFound) {
-                if (notFound) {
+                if (ArchiveMedia.isChecked(gifUrl)) {
+                    onArchiveCheckError(gifUrl);
+                } else if (notFound) {
                     onNotFoundError();
                 } else {
                     onError(new Exception());
@@ -426,7 +432,9 @@ public class MultiImageView extends FrameLayout implements View.OnClickListener,
 
             @Override
             public void onFail(boolean notFound) {
-                if (notFound) {
+                if (ArchiveMedia.isChecked(videoUrl)) {
+                    onArchiveCheckError(videoUrl);
+                } else if (notFound) {
                     onNotFoundError();
                 } else {
                     onError(new Exception());
@@ -804,6 +812,14 @@ public class MultiImageView extends FrameLayout implements View.OnClickListener,
         String extra = e.getMessage() == null ? "" : ": " + e.getMessage();
         Toast.makeText(getContext(), message + extra, Toast.LENGTH_SHORT).show();
         callback.showProgress(this, false);
+    }
+
+    private void onArchiveCheckError(String url) {
+        callback.showProgress(this, false);
+        Archive archive = ArchiveMedia.archiveFor(url);
+        String name = archive != null ? archive.name : ArchiveMedia.archiveHost(url);
+        Toast.makeText(getContext(), getContext().getString(R.string.archive_media_check_image, name),
+                Toast.LENGTH_LONG).show();
     }
 
     private void onNotFoundError() {

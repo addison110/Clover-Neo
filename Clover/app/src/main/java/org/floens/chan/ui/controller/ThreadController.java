@@ -33,6 +33,7 @@ import org.floens.chan.core.model.PostImage;
 import org.floens.chan.core.model.orm.Filter;
 import org.floens.chan.core.model.orm.Loadable;
 import org.floens.chan.core.site.archive.Archive;
+import org.floens.chan.core.site.archive.ArchiveMedia;
 import org.floens.chan.core.model.orm.Pin;
 import org.floens.chan.core.settings.ChanSettings;
 import org.floens.chan.ui.helper.RefreshUIMessage;
@@ -152,6 +153,11 @@ public abstract class ThreadController extends Controller implements
     public void openArchiveCheck(Archive archive, Loadable loadable) {
         navigationController.pushController(new ArchiveCheckController(context, archive, loadable,
                 (archiveFound, json) -> threadLayout.getPresenter().loadFromArchive(archiveFound, json)));
+    }
+
+    @Override
+    public void openArchiveMediaCheck(ArchiveMedia.Check check) {
+        navigationController.pushController(new ArchiveMediaCheckController(context, check));
     }
 
     public void selectPostImage(PostImage postImage) {
